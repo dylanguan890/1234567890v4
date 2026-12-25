@@ -324,7 +324,7 @@
   <div class="topbar-inner">
     <div class="brand">
       <h1>職安甲種業務主管｜總題庫刷題系統</h1>
-      <span>222002A16（V115081916）｜已剃除非甲種 104 題 → 保留 850 題全選項詳解</span>
+      <span>222002A16（V115081916）｜850 題全選項詳解｜v2.1 修正版</span>
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="themeBtn" title="切換深淺主題">深色</button>
@@ -338,7 +338,7 @@
   </nav>
 </header>
 
-<main class="wrap"><div id="jsWarnBanner" style="max-width:1040px;margin:12px auto 0;padding:12px 15px;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;color:#92400e;font-size:14px;line-height:1.55;">偵測到目前的檢視器停用了 JavaScript（例如 iPad「檔案」App 預覽）。請將這個 <strong>index.html</strong> 上傳到免費靜態網頁平台（如 GitHub Pages／Netlify Drop）後，再用 <strong>iPad Safari</strong> 開啟網址並「加入主畫面」。</div>
+<main class="wrap"><noscript><div style="max-width:1040px;margin:12px auto 0;padding:12px 15px;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;color:#92400e;font-size:14px;line-height:1.55;">目前的檢視器真的停用了 JavaScript。請改用 <strong>iPad Safari</strong> 或電腦版 Chrome／Edge 開啟網址。</div></noscript><div id="runtimeErrBox" class="hidden" style="max-width:1040px;margin:12px auto 0;padding:12px 15px;background:#fef2f2;border:1px solid #fca5a5;border-radius:10px;color:#991b1b;font-size:13.5px;line-height:1.55;word-break:break-word;"></div>
   <!-- TAB 1: QUIZ -->
   <section id="tab-quiz">
     <div id="setupView">
@@ -579,14 +579,43 @@
     session: null,
   });
 
-  let state = loadState();
+  const PAGE_SIZE = 20;
+  let storageOk = false;
+  let state = defaultState();
   let wrongSub = 'wrong';
   let browsePage = 1;
-  const PAGE_SIZE = 20;
 
-  let storageOk = false;
+  function showRuntimeError(label, err) {
+    try {
+      const box = document.getElementById('runtimeErrBox');
+      if (!box) return;
+      const msg = (err && (err.message || String(err))) || '未知錯誤';
+      box.classList.remove('hidden');
+      box.textContent = '程式初始化發生錯誤（' + label + '）：' + msg + '。請重新整理或更新檔案。';
+    } catch (e2) {}
+  }
+  window.addEventListener('error', function(e) {
+    showRuntimeError('error', e && (e.error || e.message));
+  });
+
+  function sanitizeState(obj) {
+    const base = defaultState();
+    if (!obj || typeof obj !== 'object') return base;
+    const merged = Object.assign(base, obj);
+    if (!merged.seenByMode || typeof merged.seenByMode !== 'object') merged.seenByMode = {};
+    if (!merged.answeredUnique || typeof merged.answeredUnique !== 'object') merged.answeredUnique = {};
+    if (!merged.wrongMap || typeof merged.wrongMap !== 'object') merged.wrongMap = {};
+    if (!merged.stars || typeof merged.stars !== 'object') merged.stars = {};
+    if (typeof merged.totalAns !== 'number' || isNaN(merged.totalAns)) merged.totalAns = 0;
+    if (typeof merged.totalOk !== 'number' || isNaN(merged.totalOk)) merged.totalOk = 0;
+    if (typeof merged.streak !== 'number' || isNaN(merged.streak)) merged.streak = 0;
+    if (typeof merged.bestStreak !== 'number' || isNaN(merged.bestStreak)) merged.bestStreak = 0;
+    return merged;
+  }
+
   function probeStorage() {
     try {
+      if (typeof localStorage === 'undefined' || !localStorage) return false;
       const tk = '__osh_probe__';
       localStorage.setItem(tk, '1');
       const ok = localStorage.getItem(tk) === '1';
@@ -594,7 +623,6 @@
       return ok;
     } catch (err) { return false; }
   }
-  storageOk = probeStorage();
 
   function renderStorageStatus() {
     const box = document.getElementById('storageStatus');
@@ -607,7 +635,7 @@
       box.style.background = 'var(--err-bg)';
       box.style.borderColor = 'var(--err-border)';
       box.style.color = 'var(--err)';
-      msg.innerHTML = '<strong>⚠ 無法寫入本機紀錄</strong>：目前為受限預覽／無痕環境，關閉後紀錄會遺失。請下載後用 Chrome／Edge 開啟，或架成靜態網站。';
+      msg.innerHTML = '<strong>⚠ 無法寫入本機紀錄</strong>：目前為受限預覽／無痕環境，關閉後紀錄會遺失。請確認不是在無痕／私密瀏覽分頁，並改用 Safari（iPad/iPhone）或 Chrome／Edge 正常開啟。';
       env.textContent = '模式：暫存';
     } else if (isHttp) {
       box.style.background = 'var(--ok-bg)';
@@ -619,7 +647,7 @@
       box.style.background = 'var(--warn-bg)';
       box.style.borderColor = 'var(--warn-border)';
       box.style.color = 'var(--warn)';
-      msg.innerHTML = '<strong>● 本機離線檔模式</strong>：紀錄會存於目前瀏覽器。若手機重開後紀錄消失，建議固定用 Chrome 開啟或部署成免費網址版。';
+      msg.innerHTML = '<strong>● 本機離線檔模式</strong>：紀錄會存於目前瀏覽器。若手機／平板重開後紀錄消失，建議部署成免費網址版並固定從桌面圖示開啟。';
       env.textContent = '離線檔模式';
     }
   }
@@ -629,7 +657,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
-      return Object.assign(defaultState(), JSON.parse(raw));
+      return sanitizeState(JSON.parse(raw));
     } catch (err) { return defaultState(); }
   }
   function saveState() {
@@ -694,7 +722,8 @@
       // Only register if sw.js actually exists on same origin (HEAD check avoids 404 console noise for single-file deploys)
       fetch('./sw.js', { method: 'HEAD', cache: 'no-store' }).then(function(res) {
         if (!res || !res.ok) return;
-        navigator.serviceWorker.register('./sw.js').then(function(reg) {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function(reg) {
+          try { reg.update(); } catch (err) {}
           const pill = document.getElementById('offlinePill');
           if (pill && (reg.active || reg.installing || reg.waiting)) {
             pill.classList.remove('hidden');
@@ -1298,7 +1327,7 @@
     try {
       const imported = JSON.parse(txt.trim());
       if (typeof imported !== 'object' || imported === null) throw new Error('bad');
-      state = Object.assign(defaultState(), imported);
+      state = sanitizeState(imported);
       applyTheme(); saveState(); renderDashboard(); renderModes();
       alert('進度還原成功！');
     } catch (err) {
@@ -1311,7 +1340,7 @@
     r.onload = () => {
       try {
         const imported = JSON.parse(r.result);
-        state = Object.assign(defaultState(), imported);
+        state = sanitizeState(imported);
         applyTheme(); saveState(); renderDashboard(); renderModes();
         alert('學習紀錄已成功匯入！');
       } catch (err) { alert('匯入失敗：檔案格式錯誤。'); }
@@ -1320,12 +1349,17 @@
     e.target.value = '';
   };
 
-  // Init
-  var jwb = document.getElementById('jsWarnBanner'); if (jwb) jwb.style.display = 'none';
+  // Init (strict order: probe storage -> load state -> render UI)
+  try {
+    storageOk = probeStorage();
+    state = loadState();
     renderStorageStatus();
-  applyTheme();
-  renderDashboard();
-  renderModes();
+    applyTheme();
+    renderDashboard();
+    renderModes();
+  } catch (initErr) {
+    showRuntimeError('init', initErr);
+  }
   // Auto-recover from IndexedDB mirror if localStorage is blank
   if (state.totalAns === 0 && !Object.keys(state.stars).length && !Object.keys(state.wrongMap).length) {
     idbLoad(function(raw) {
@@ -1333,7 +1367,7 @@
       try {
         const bak = JSON.parse(raw);
         if (bak && (bak.totalAns > 0 || (bak.stars && Object.keys(bak.stars).length) || (bak.wrongMap && Object.keys(bak.wrongMap).length))) {
-          state = Object.assign(defaultState(), bak);
+          state = sanitizeState(bak);
           if (storageOk) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {} }
           applyTheme(); renderDashboard(); renderModes();
         }

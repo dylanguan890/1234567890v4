@@ -1,4 +1,4 @@
-const CACHE_NAME = 'osh-class-a-v115-cache-v1';
+const CACHE_NAME = 'osh-class-a-v115-cache-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -28,19 +28,31 @@ self.addEventListener('activate', function(event) {
 
 self.addEventListener('fetch', function(event) {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then(function(cached) {
-      if (cached) return cached;
-      return fetch(event.request).then(function(resp) {
+  const req = event.request;
+  const isHtml = req.mode === 'navigate' || (req.headers.get('accept') || '').indexOf('text/html') !== -1 || req.url.endsWith('/index.html');
+  if (isHtml) {
+    event.respondWith(
+      fetch(req, { cache: 'no-store' }).then(function(resp) {
         if (resp && resp.status === 200 && resp.type === 'basic') {
           const clone = resp.clone();
-          caches.open(CACHE_NAME).then(function(cache) {
-            cache.put(event.request, clone);
-          });
+          caches.open(CACHE_NAME).then(function(cache) { cache.put(req, clone); });
         }
         return resp;
       }).catch(function() {
-        return caches.match('./index.html');
+        return caches.match(req).then(function(c) { return c || caches.match('./index.html'); });
+      })
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(req).then(function(cached) {
+      if (cached) return cached;
+      return fetch(req).then(function(resp) {
+        if (resp && resp.status === 200 && resp.type === 'basic') {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then(function(cache) { cache.put(req, clone); });
+        }
+        return resp;
       });
     })
   );
