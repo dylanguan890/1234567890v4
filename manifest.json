@@ -1,0 +1,26 @@
+{
+  "name": "職安甲種業務主管｜850 題刷題系統",
+  "short_name": "職安甲種刷題",
+  "description": "222002A16（V115081916）一般業甲種職業安全衛生業務主管 850 題全選項詳解刷題系統，支援離線與紀錄保存。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f6fa",
+  "theme_color": "#1d4ed8",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
