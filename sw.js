@@ -1,4 +1,4 @@
-const CACHE_NAME = 'osh-class-a-v115-cache-v2';
+const CACHE_NAME = 'osh-class-a-v115-cache-v3';
 const ASSETS = [
   './',
   './index.html',
