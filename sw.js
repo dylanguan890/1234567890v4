@@ -1,4 +1,4 @@
-const CACHE_NAME = 'osh-supervisor-a-tech-b-v115-cache-v4';
+const CACHE_NAME = 'osh-supervisor-a-dual-v116-cache-v5';
 const ASSETS = [
   './',
   './index.html',
